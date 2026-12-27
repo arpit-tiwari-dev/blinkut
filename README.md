@@ -48,6 +48,8 @@ The provider signs the exact bytes of {"event_id":"pay-123","order_id":"123","st
 
 ## Verification
 
+See [measured results and limitations](reports/README.md). The 10-user baseline passed. The 50-user run still has gateway and checkout timeouts. Run `./tests/saga.ps1` separately to exercise rejection and late-payment refunds. It temporarily recreates inventory and payment, then restores Compose defaults.
+
 ```powershell
 go test ./...
 $env:TEST_URL='http://127.0.0.1:8080/api'

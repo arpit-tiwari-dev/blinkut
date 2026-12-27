@@ -57,6 +57,16 @@ func TestAPI(t *testing.T) {
 		t.Fatal(code, m)
 	}
 	users := m["users"].([]any)
+	first := users[0].(M)["token"].(string)
+	if c, _ := call("/cart/reserve", "", "", M{"store_id": s, "product_id": "p", "qty": 1}); c != 401 {
+		t.Fatalf("unauthenticated reserve returned %d", c)
+	}
+	if c, _ := call("/payments/webhook", "", "", M{"status": "SUCCEEDED"}); c != 401 {
+		t.Fatalf("unsigned callback returned %d", c)
+	}
+	if c, _ := call("/cart/reserve", first, "", M{"store_id": s, "product_id": "p", "qty": -1}); c != 400 {
+		t.Fatalf("negative quantity returned %d", c)
+	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	holds := map[string]string{}
@@ -94,6 +104,16 @@ func TestAPI(t *testing.T) {
 		wg.Wait()
 		close(ids)
 		oid := <-ids
+		if c, _ := call("/checkout", u, id, M{"reservation_id": uid()}); c != 409 {
+			t.Fatalf("key conflict returned %d", c)
+		}
+		other := first
+		if other == u {
+			other = users[1].(M)["token"].(string)
+		}
+		if c, _ := call("/orders/"+oid, other, "", nil); c != 404 {
+			t.Fatalf("cross-user order read returned %d", c)
+		}
 		for v := range ids {
 			if v != oid {
 				t.Fatal("duplicate order")
