@@ -51,6 +51,47 @@ func TestAPI(t *testing.T) {
 		json.NewDecoder(res.Body).Decode(&m)
 		return res.StatusCode, m
 	}
+	t.Run("nearest and restock", func(t *testing.T) {
+		product := uid()
+		var token string
+		for i, stock := range []int{1, 2, 5} {
+			c, m := call("/eval/setup", "", "", M{"store_id": product + fmt.Sprint(i), "lat": i, "lon": 0, "stock": stock, "product_id": product, "users": 1})
+			if c != 200 {
+				t.Fatal(c, m)
+			}
+			token = m["users"].([]any)[0].(M)["token"].(string)
+		}
+		request := M{"lat": 0, "lon": 0, "product_id": product, "qty": 2}
+		c, h := call("/cart/nearest", token, "nearest", request)
+		if c != 200 || h["store_id"] != product+"1" {
+			t.Fatal(c, h)
+		}
+		if c, m := call("/cart/nearest", token, "nearest", request); c != 200 || m["reservation_id"] != h["reservation_id"] {
+			t.Fatal(c, m)
+		}
+		if c, m := call("/cart/nearest", token, "next", request); c != 200 || m["store_id"] != product+"2" {
+			t.Fatal(c, m)
+		}
+		c, o := call("/checkout", token, "buy", h)
+		if c != 200 {
+			t.Fatal(c, o)
+		}
+		if os.Getenv("EXPECT") != "" {
+			return
+		}
+		for i := 0; i < 80; i++ {
+			c, m := call("/stores/"+product+"1/restock", token, "", nil)
+			if c != 200 {
+				t.Fatal(c, m)
+			}
+			p := m["products"].([]any)[0].(M)
+			if p["units_per_hour"] == float64(2) && p["suggested_qty"] == float64(4) {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		t.Fatal("missing restock suggestion")
+	})
 	t.Run("batch quantities and keyed retries", func(t *testing.T) {
 		store := uid()
 		code, seed := call("/eval/setup", "", "", M{"store_id": store, "product_id": "mixed", "stock": 31, "users": 1})

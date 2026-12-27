@@ -79,7 +79,7 @@ BEGIN
     ELSE
         h.state := 'RELEASED';
     END IF;
-    UPDATE holds SET state=h.state WHERE id=h.id;
+    UPDATE holds SET state=h.state,confirmed_at=CASE WHEN h.state='CONFIRMED' THEN clock_timestamp() END WHERE id=h.id;
     IF h.g=balance.g THEN
         UPDATE stock SET held=held-h.q,available=available+h.q-sold_delta,
             sold=sold+sold_delta,v=v+1 WHERE s=h.s AND p=h.p RETURNING * INTO balance;
@@ -95,3 +95,7 @@ BEGIN
     END IF;
     RETURN NEXT;
 END $$;
+CREATE TABLE IF NOT EXISTS locations(s text PRIMARY KEY,lat double precision NOT NULL CHECK(abs(lat)<=90),lon double precision NOT NULL CHECK(abs(lon)<=180));
+CREATE TABLE IF NOT EXISTS nearest_requests(hold_id text PRIMARY KEY REFERENCES holds(id),lat double precision NOT NULL,lon double precision NOT NULL,km double precision NOT NULL);
+ALTER TABLE holds ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;
+CREATE INDEX IF NOT EXISTS velocity ON holds(s,p,g,confirmed_at) WHERE confirmed_at IS NOT NULL;

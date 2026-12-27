@@ -1,5 +1,7 @@
 # Blinkut
 
+[Evaluation walkthrough](docs/walkthrough.md) · [Resilience results](reports/resilience.md) · [Local Kubernetes](k8s/README.md)
+
 Local festival-sale backend in Go 1.24. Each container runs one role from a shared binary. Only the gateway and local monitoring endpoints publish ports. Docker Desktop must run Linux containers.
 
 ## Start

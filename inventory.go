@@ -27,12 +27,14 @@ func (i *ID) UnmarshalJSON(b []byte) error {
 }
 
 type input struct {
-	S     ID     `json:"store_id"`
-	P     ID     `json:"product_id"`
-	Stock *int64 `json:"stock"`
-	Users int    `json:"users"`
-	Q     int64  `json:"qty"`
-	R     string `json:"reservation_id"`
+	Lat   *float64 `json:"lat"`
+	Lon   *float64 `json:"lon"`
+	S     ID       `json:"store_id"`
+	P     ID       `json:"product_id"`
+	Stock *int64   `json:"stock"`
+	Users int      `json:"users"`
+	Q     int64    `json:"qty"`
+	R     string   `json:"reservation_id"`
 }
 
 func parse(r *R) (input, bool) {
@@ -51,11 +53,14 @@ func stockEvent(t pgx.Tx, s, p, kind, tr, id string) {
 }
 func setup(w W, r *R) {
 	x, ok := parse(r)
-	if !ok || x.Stock == nil || *x.Stock < 0 || x.Users < 1 || x.Users > 100000 {
+	if !ok || ((x.Lat != nil || x.Lon != nil) && !x.located()) || x.Stock == nil || *x.Stock < 0 || x.Users < 1 || x.Users > 100000 {
 		fail(w, 400)
 		return
 	}
 	tx(func(t pgx.Tx) {
+		if x.located() {
+			run(t, "insert into locations values($1,$2,$3) on conflict(s) do update set lat=excluded.lat,lon=excluded.lon", x.S, *x.Lat, *x.Lon)
+		}
 		run(t, `insert into stock values($1,$2,$3,$4,$4,0,0,1) on conflict(s,p) do update set g=excluded.g,total=excluded.total,available=excluded.total,held=0,sold=0,v=stock.v+1`, x.S, x.P, uid(), *x.Stock)
 		stockEvent(t, string(x.S), string(x.P), "seeded", trace(r), "")
 	})
@@ -89,7 +94,7 @@ func reserve(w W, r *R) {
 		run(t, "select pg_advisory_xact_lock(hashtextextended($1,0))", user(r)+":"+k)
 		var existing string
 		var same bool
-		e := row(t, "select id,s=$3 and p=$4 and q=$5 from holds where u=$1 and k=$2", user(r), k, x.S, x.P, x.Q).Scan(&existing, &same)
+		e := row(t, "select id,s=$3 and p=$4 and q=$5 and not exists(select 1 from nearest_requests where hold_id=holds.id) from holds where u=$1 and k=$2", user(r), k, x.S, x.P, x.Q).Scan(&existing, &same)
 		if e == nil {
 			if same {
 				id = existing

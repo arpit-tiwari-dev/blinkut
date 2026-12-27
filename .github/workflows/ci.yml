@@ -9,6 +9,12 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./... && go test -race ./...
+      - name: Check deployment inputs and contracts
+        run: |
+          kubectl kustomize k8s >/dev/null
+          diff -B init.sql k8s/init.sql
+          jq -e '.paths["/api/cart/nearest"].post' contracts/openapi.json >/dev/null
+          jq -e '.channels["dead:{group}"]' contracts/asyncapi.json >/dev/null
       - run: docker compose build gateway
       - run: docker compose up -d --pull missing gateway checkout inventory catalog projector payment notification relay-inventory relay-payment relay-checkout relay-notification
       - run: |

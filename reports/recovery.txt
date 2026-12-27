@@ -1,0 +1,8 @@
+PASS confirmed with projector killed, catalog recovered from 8 to 7
+PASS independent catalog after cache expiry
+PASS admission shed with Retry-After then admitted retry
+1798390783747-0
+1798390788297-0
+1798390790675-0
+1798390793260-0
+PASS all four consumers quarantined and replayed the corrected event

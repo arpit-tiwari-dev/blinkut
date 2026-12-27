@@ -60,6 +60,50 @@
           ]
         }
       }
+    },
+    "dead:{group}": {
+      "description": "Redis field map for entries rejected by one group. Redrive a corrected v1 envelope to events.",
+      "parameters": {
+        "group": {
+          "schema": {
+            "type": "string",
+            "enum": [
+              "checkout",
+              "projector",
+              "payment",
+              "notification"
+            ]
+          }
+        }
+      },
+      "publish": {
+        "message": {
+          "name": "deadLetter",
+          "payload": {
+            "type": "object",
+            "required": [
+              "group",
+              "original",
+              "body",
+              "error"
+            ],
+            "properties": {
+              "group": {
+                "type": "string"
+              },
+              "original": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

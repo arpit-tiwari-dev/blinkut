@@ -176,7 +176,11 @@ func serve(h *chi.Mux) http.HandlerFunc {
 			if strings.HasPrefix(path, "/api/orders/") {
 				path = "/api/orders/:id"
 			} else if strings.HasPrefix(path, "/api/stores/") {
-				path = "/api/stores/:storeId/products"
+				if strings.HasSuffix(path, "/restock") {
+					path = "/api/stores/:storeId/restock"
+				} else {
+					path = "/api/stores/:storeId/products"
+				}
 			} else if w.code == 404 {
 				path = "unknown"
 			}
@@ -237,6 +241,10 @@ func proxy(host string, public bool) http.HandlerFunc {
 }
 func main() {
 	role = os.Args[1]
+	if role == "redrive" {
+		redrive(os.Args[2:])
+		return
+	}
 	if role == "mcp" {
 		mcp()
 		return
@@ -265,6 +273,8 @@ func main() {
 	h := chi.NewRouter()
 	switch role {
 	case "gateway":
+		h.Post("/api/cart/nearest", proxy("inventory", false))
+		h.Get("/api/stores/{storeId}/restock", proxy("inventory", false))
 		h.Get("/api/stores/{storeId}/products", proxy("catalog", false))
 		h.Post("/api/cart/reserve", proxy("inventory", false))
 		h.Post("/api/checkout", proxy("checkout", false))
@@ -274,6 +284,8 @@ func main() {
 			h.Post("/api/eval/setup", proxy("inventory", true))
 		}
 	case "inventory":
+		h.Post("/api/cart/nearest", nearest)
+		h.Get("/api/stores/{storeId}/restock", restock)
 		h.Post("/api/eval/setup", setup)
 		h.Post("/api/cart/reserve", reserve)
 		h.Post("/hold/{action}", hold)

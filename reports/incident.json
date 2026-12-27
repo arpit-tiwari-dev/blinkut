@@ -1,0 +1,135 @@
+{
+    "at":  "2026-12-27T17:02:20Z",
+    "injected":  "inventory pause",
+    "logs":  [
+                 {
+                     "time":  "2026-12-27T17:02:01.840470647Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "inventory",
+                     "trace":  "incident-HJBDPM7Z4YIUHLHKY3X44N3AKP",
+                     "route":  "/hold/check",
+                     "code":  503,
+                     "ms":  32
+                 },
+                 {
+                     "time":  "2026-12-27T17:02:01.810548536Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "inventory",
+                     "trace":  "incident-PCBZMDZWH7QR7EZ4WINBHSF5Z6",
+                     "route":  "/hold/check",
+                     "code":  503,
+                     "ms":  2
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:59.716858074Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "gateway",
+                     "trace":  "incident-DBVBLGCL66EEDOTO27LG33HSKN",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3011
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:56.6959106Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "gateway",
+                     "trace":  "incident-HJBDPM7Z4YIUHLHKY3X44N3AKP",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3007
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:53.588286545Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "gateway",
+                     "trace":  "incident-PCBZMDZWH7QR7EZ4WINBHSF5Z6",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3019
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:59.716544043Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "checkout",
+                     "trace":  "incident-DBVBLGCL66EEDOTO27LG33HSKN",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3009
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:56.695062014Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "checkout",
+                     "trace":  "incident-HJBDPM7Z4YIUHLHKY3X44N3AKP",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3005
+                 },
+                 {
+                     "time":  "2026-12-27T17:01:53.587843593Z",
+                     "level":  "INFO",
+                     "msg":  "request",
+                     "service":  "checkout",
+                     "trace":  "incident-PCBZMDZWH7QR7EZ4WINBHSF5Z6",
+                     "route":  "/api/checkout",
+                     "code":  503,
+                     "ms":  3008
+                 },
+                 {
+                     "time":  "2026-12-27T17:02:01.840318632Z",
+                     "level":  "ERROR",
+                     "msg":  "request failed",
+                     "service":  "inventory",
+                     "cause":  "context canceled",
+                     "trace":  "incident-HJBDPM7Z4YIUHLHKY3X44N3AKP"
+                 },
+                 {
+                     "time":  "2026-12-27T17:02:01.810447526Z",
+                     "level":  "ERROR",
+                     "msg":  "request failed",
+                     "service":  "inventory",
+                     "cause":  "context canceled",
+                     "trace":  "incident-PCBZMDZWH7QR7EZ4WINBHSF5Z6"
+                 }
+             ],
+    "current":  [
+                    {
+                        "metric":  {
+                                       "code":  "503",
+                                       "instance":  "gateway:8080",
+                                       "route":  "/api/checkout"
+                                   },
+                        "value":  [
+                                      1798390940,
+                                      "5.1103652240729325"
+                                  ]
+                    },
+                    {
+                        "metric":  {
+                                       "code":  "503",
+                                       "instance":  "checkout:8080",
+                                       "route":  "/api/checkout"
+                                   },
+                        "value":  [
+                                      1798390940,
+                                      "4.189891940567312"
+                                  ]
+                    }
+                ],
+    "previous":  [
+
+                 ],
+    "confirmed_after_retry":  3,
+    "codes":  [
+                  503,
+                  503,
+                  503
+              ]
+}

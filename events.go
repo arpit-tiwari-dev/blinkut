@@ -90,8 +90,12 @@ func consume() {
 	relevant := make([]event, 0, len(batch))
 	latest := map[string]event{}
 	for _, m := range batch {
-		var ev event
-		must(json.Unmarshal([]byte(m.Values["body"].(string)), &ev))
+		raw, _ := m.Values["body"].(string)
+		ev, err := decodeEvent(raw)
+		if err != nil {
+			quarantine(m.ID, raw, err)
+			continue
+		}
 		ids = append(ids, m.ID)
 		if role == "projector" && strings.HasPrefix(ev.Kind, "inventory.") {
 			if latest[ev.Key].V < ev.V {
@@ -136,7 +140,9 @@ func consume() {
 	for s := range stores {
 		must(cache.Incr(ctx, "v:"+s).Err())
 	}
-	must(broker.XAck(ctx, stream, role, ids...).Err())
+	if len(ids) > 0 {
+		must(broker.XAck(ctx, stream, role, ids...).Err())
+	}
 }
 func charge(t pgx.Tx, ev event) {
 	if ev.Kind == "payment.refund_requested" {
@@ -181,12 +187,15 @@ func replay() {
 		stores := map[string]bool{}
 		tx(func(t pgx.Tx) {
 			for _, m := range batch {
-				var ev event
-				must(json.Unmarshal([]byte(m.Values["body"].(string)), &ev))
+				first = "(" + m.ID
+				raw, _ := m.Values["body"].(string)
+				ev, err := decodeEvent(raw)
+				if err != nil {
+					continue
+				}
 				if strings.HasPrefix(ev.Kind, "inventory.") {
 					stores[project(t, ev)] = true
 				}
-				first = "(" + m.ID
 			}
 		})
 		for s := range stores {

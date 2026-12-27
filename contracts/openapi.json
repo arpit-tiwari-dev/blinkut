@@ -47,6 +47,16 @@
                   },
                   "users": {
                     "type": "integer"
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
                   }
                 }
               }
@@ -573,6 +583,212 @@
             "description": "Temporarily unavailable"
           }
         }
+      }
+    },
+    "/api/cart/nearest": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "product_id",
+                  "qty",
+                  "lat",
+                  "lon"
+                ],
+                "properties": {
+                  "product_id": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "qty": {
+                    "type": "integer"
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "reservation_id",
+                    "store_id",
+                    "distance_km"
+                  ],
+                  "properties": {
+                    "reservation_id": {
+                      "type": "string"
+                    },
+                    "store_id": {
+                      "type": "string"
+                    },
+                    "distance_km": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid credentials or webhook signature"
+          },
+          "404": {
+            "description": "Unknown or inaccessible resource"
+          },
+          "409": {
+            "description": "Stock exhausted, expired hold or conflicting key"
+          },
+          "429": {
+            "description": "Retry after delay in seconds",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "description": "Reserve the entire quantity at the nearest geocoded store with enough stock."
+      }
+    },
+    "/api/stores/{storeId}/restock": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "store_id",
+                    "products"
+                  ],
+                  "properties": {
+                    "store_id": {
+                      "type": "string"
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_id",
+                          "available",
+                          "units_per_hour",
+                          "suggested_qty"
+                        ],
+                        "properties": {
+                          "product_id": {
+                            "type": "string"
+                          },
+                          "available": {
+                            "type": "integer"
+                          },
+                          "units_per_hour": {
+                            "type": "integer"
+                          },
+                          "suggested_qty": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid credentials or webhook signature"
+          },
+          "404": {
+            "description": "Unknown or inaccessible resource"
+          },
+          "409": {
+            "description": "Stock exhausted, expired hold or conflicting key"
+          },
+          "429": {
+            "description": "Retry after delay in seconds",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "description": "Estimate two hours of demand from confirmed units in the previous hour."
       }
     }
   },
