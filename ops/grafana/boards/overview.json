@@ -1,0 +1,179 @@
+{
+  "title": "Blinkut | Flash sale",
+  "uid": "blinkut",
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "Gateway requests per second",
+      "type": "timeseries",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(route)(rate(blinkut_http_seconds_count{instance=\"gateway:8080\"}[1m]))"
+        }
+      ]
+    },
+    {
+      "title": "p95 latency (seconds)",
+      "type": "timeseries",
+      "id": 2,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,route)(rate(blinkut_http_seconds_bucket{instance=\"gateway:8080\"}[1m])))"
+        }
+      ]
+    },
+    {
+      "title": "Errors and admission decisions",
+      "type": "timeseries",
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(code,route)(rate(blinkut_http_seconds_count{instance=\"gateway:8080\",code=~\"[45]..\"}[1m]))"
+        }
+      ]
+    },
+    {
+      "title": "Inventory transitions",
+      "type": "timeseries",
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(kind)(rate(blinkut_events_total{kind=~\"inventory.*\"}[1m]))"
+        }
+      ]
+    },
+    {
+      "title": "Payment and saga events",
+      "type": "timeseries",
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(kind)(increase(blinkut_events_total{kind=~\"payment.*|order.*|saga_retry\"}[1m]))"
+        }
+      ]
+    },
+    {
+      "title": "Orders, relay batches and waiting room",
+      "type": "timeseries",
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "blinkut_depth{kind!=\"lag_seconds\"}"
+        }
+      ]
+    },
+    {
+      "title": "Projection delay at last event (s)",
+      "type": "timeseries",
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "blinkut_depth{kind=\"lag_seconds\"}"
+        }
+      ]
+    },
+    {
+      "title": "Catalog cache",
+      "type": "timeseries",
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(kind)(rate(blinkut_events_total{kind=~\"hit|miss\"}[1m]))"
+        }
+      ]
+    }
+  ]
+}

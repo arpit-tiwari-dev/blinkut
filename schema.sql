@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS outbox(seq bigserial primary key, event jsonb not null, sent boolean default false);
+CREATE INDEX IF NOT EXISTS pending ON outbox(seq) WHERE NOT sent;
+CREATE TABLE IF NOT EXISTS inbox(id text primary key);
+CREATE TABLE IF NOT EXISTS stock(s text,p text,g text,total bigint,available bigint,held bigint,sold bigint,v bigint,primary key(s,p),check(least(available,held,sold)>=0 and total=available+held+sold));
+CREATE TABLE IF NOT EXISTS holds(id text primary key,u text,s text,p text,g text,q bigint check(q>0),k text,state text,deadline timestamptz,trace text,unique(u,k));
+CREATE INDEX IF NOT EXISTS expiry ON holds(deadline) WHERE state='HELD';
+CREATE TABLE IF NOT EXISTS orders(id text primary key,u text,k text,r text unique,state text,deadline timestamptz,trace text,v bigint default 1,next_at timestamptz default now(),attempt int default 0,unique(u,k));
+CREATE TABLE IF NOT EXISTS charges(id text primary key,result text,trace text,due timestamptz,delivered boolean default false,attempt int default 0);
+CREATE TABLE IF NOT EXISTS products(s text,p text,available bigint,v bigint,primary key(s,p));
+CREATE TABLE IF NOT EXISTS deliveries(id text primary key,body jsonb);

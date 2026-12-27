@@ -1,0 +1,91 @@
+name: blinkut
+x-app: &app
+  image: blinkut:local
+  restart: unless-stopped
+  depends_on:
+    db: {condition: service_healthy}
+    broker: {condition: service_started}
+    cache: {condition: service_started}
+  environment:
+    EVAL_ENABLED: ${EVAL_ENABLED:-true}
+    JWT_SECRET: ${JWT_SECRET:-local-demo-only}
+    INTERNAL_KEY: ${INTERNAL_KEY:-local-service-only}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+    TTL: ${TTL:-120}
+    FAIL_PERCENT: ${FAIL_PERCENT:-0}
+    PAYMENT_DELAY_MS: ${PAYMENT_DELAY_MS:-300}
+    ADMISSION: ${ADMISSION:-800}
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_PASSWORD: local}
+    command: ["postgres","-c","max_connections=250"]
+    volumes: ["pg:/var/lib/postgresql/data","./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h localhost -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  broker:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes: ["events:/data"]
+  cache:
+    image: redis:7-alpine
+  gateway:
+    <<: *app
+    command: [gateway]
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+  inventory:
+    <<: *app
+    command: [inventory]
+  checkout:
+    <<: *app
+    command: [checkout]
+  catalog:
+    <<: *app
+    command: [catalog]
+  payment:
+    <<: *app
+    command: [payment]
+  notification:
+    <<: *app
+    command: [notification]
+  projector:
+    <<: *app
+    command: [projector]
+  relay-inventory:
+    <<: *app
+    command: [relay-inventory]
+  relay-checkout:
+    <<: *app
+    command: [relay-checkout]
+  relay-payment:
+    <<: *app
+    command: [relay-payment]
+  relay-notification:
+    <<: *app
+    command: [relay-notification]
+  k6:
+    image: grafana/k6:latest
+    profiles: [test]
+    volumes: ["./tests:/tests:ro","./reports:/reports"]
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  loki:
+    image: grafana/loki:3.5.3
+    ports: ["127.0.0.1:3100:3100"]
+  alloy:
+    image: grafana/alloy:latest
+    volumes: ["./ops/config.alloy:/etc/alloy/config.alloy:ro","/var/run/docker.sock:/var/run/docker.sock:ro"]
+    command: ["run","/etc/alloy/config.alloy"]
+  grafana:
+    image: grafana/grafana:latest
+    volumes: ["./ops/grafana:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  pg:
+  events:

@@ -1,0 +1,1254 @@
+{
+  "asyncapi": "2.6.0",
+  "info": {
+    "title": "Blinkut",
+    "version": "1.0.0"
+  },
+  "channels": {
+    "events": {
+      "publish": {
+        "message": {
+          "oneOf": [
+            {
+              "$ref": "#/components/messages/inventory.seeded"
+            },
+            {
+              "$ref": "#/components/messages/inventory.reserved"
+            },
+            {
+              "$ref": "#/components/messages/inventory.released"
+            },
+            {
+              "$ref": "#/components/messages/inventory.expired"
+            },
+            {
+              "$ref": "#/components/messages/inventory.confirmed"
+            },
+            {
+              "$ref": "#/components/messages/order.created"
+            },
+            {
+              "$ref": "#/components/messages/order.confirmed"
+            },
+            {
+              "$ref": "#/components/messages/order.failed"
+            },
+            {
+              "$ref": "#/components/messages/order.expired"
+            },
+            {
+              "$ref": "#/components/messages/order.refunded"
+            },
+            {
+              "$ref": "#/components/messages/payment.requested"
+            },
+            {
+              "$ref": "#/components/messages/payment.refund_requested"
+            },
+            {
+              "$ref": "#/components/messages/payment.succeeded"
+            },
+            {
+              "$ref": "#/components/messages/payment.failed"
+            },
+            {
+              "$ref": "#/components/messages/payment.refunded"
+            },
+            {
+              "$ref": "#/components/messages/notification.sent"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "components": {
+    "messages": {
+      "inventory.seeded": {
+        "name": "inventory.seeded",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "inventory.seeded"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "s",
+                "p",
+                "g",
+                "total",
+                "available",
+                "held",
+                "sold",
+                "v",
+                "reservation_id"
+              ],
+              "properties": {
+                "s": {
+                  "type": "string"
+                },
+                "p": {
+                  "type": "string"
+                },
+                "g": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
+                },
+                "sold": {
+                  "type": "integer"
+                },
+                "v": {
+                  "type": "integer"
+                },
+                "reservation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "inventory.reserved": {
+        "name": "inventory.reserved",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "inventory.reserved"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "s",
+                "p",
+                "g",
+                "total",
+                "available",
+                "held",
+                "sold",
+                "v",
+                "reservation_id"
+              ],
+              "properties": {
+                "s": {
+                  "type": "string"
+                },
+                "p": {
+                  "type": "string"
+                },
+                "g": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
+                },
+                "sold": {
+                  "type": "integer"
+                },
+                "v": {
+                  "type": "integer"
+                },
+                "reservation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "inventory.released": {
+        "name": "inventory.released",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "inventory.released"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "s",
+                "p",
+                "g",
+                "total",
+                "available",
+                "held",
+                "sold",
+                "v",
+                "reservation_id"
+              ],
+              "properties": {
+                "s": {
+                  "type": "string"
+                },
+                "p": {
+                  "type": "string"
+                },
+                "g": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
+                },
+                "sold": {
+                  "type": "integer"
+                },
+                "v": {
+                  "type": "integer"
+                },
+                "reservation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "inventory.expired": {
+        "name": "inventory.expired",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "inventory.expired"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "s",
+                "p",
+                "g",
+                "total",
+                "available",
+                "held",
+                "sold",
+                "v",
+                "reservation_id"
+              ],
+              "properties": {
+                "s": {
+                  "type": "string"
+                },
+                "p": {
+                  "type": "string"
+                },
+                "g": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
+                },
+                "sold": {
+                  "type": "integer"
+                },
+                "v": {
+                  "type": "integer"
+                },
+                "reservation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "inventory.confirmed": {
+        "name": "inventory.confirmed",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "inventory.confirmed"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "s",
+                "p",
+                "g",
+                "total",
+                "available",
+                "held",
+                "sold",
+                "v",
+                "reservation_id"
+              ],
+              "properties": {
+                "s": {
+                  "type": "string"
+                },
+                "p": {
+                  "type": "string"
+                },
+                "g": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "integer"
+                },
+                "held": {
+                  "type": "integer"
+                },
+                "sold": {
+                  "type": "integer"
+                },
+                "v": {
+                  "type": "integer"
+                },
+                "reservation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "order.created": {
+        "name": "order.created",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "order.created"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "order.confirmed": {
+        "name": "order.confirmed",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "order.confirmed"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "order.failed": {
+        "name": "order.failed",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "order.failed"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "order.expired": {
+        "name": "order.expired",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "order.expired"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "order.refunded": {
+        "name": "order.refunded",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "order.refunded"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "payment.requested": {
+        "name": "payment.requested",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "payment.requested"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "payment.refund_requested": {
+        "name": "payment.refund_requested",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "payment.refund_requested"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "id",
+                "reservation_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reservation_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "CONFIRMING",
+                    "FAILING",
+                    "CONFIRMED",
+                    "FAILED",
+                    "EXPIRED",
+                    "REFUND_PENDING",
+                    "REFUNDED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "payment.succeeded": {
+        "name": "payment.succeeded",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "payment.succeeded"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "event_id",
+                "order_id",
+                "status"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "SUCCEEDED",
+                    "FAILED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "payment.failed": {
+        "name": "payment.failed",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "payment.failed"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "event_id",
+                "order_id",
+                "status"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "SUCCEEDED",
+                    "FAILED"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "payment.refunded": {
+        "name": "payment.refunded",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "payment.refunded"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "order_id"
+              ],
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "notification.sent": {
+        "name": "notification.sent",
+        "payload": {
+          "type": "object",
+          "required": [
+            "type",
+            "schema_version",
+            "event_id",
+            "aggregate_id",
+            "version",
+            "timestamp",
+            "correlation_id",
+            "payload"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "notification.sent"
+              ]
+            },
+            "schema_version": {
+              "enum": [
+                1
+              ]
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "aggregate_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "order_id",
+                "source"
+              ],
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

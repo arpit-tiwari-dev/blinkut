@@ -1,0 +1,117 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestAuth(t *testing.T) {
+	t.Setenv("JWT_SECRET", "secret")
+	a := "Bearer " + token("alice")
+	if auth(a) != "alice" || auth(a+"xx") != "" || auth("") != "" {
+		t.Fatal("auth")
+	}
+}
+func TestSignature(t *testing.T) {
+	t.Setenv("WEBHOOK_SECRET", "secret")
+	b := []byte("{ }")
+	now := time.Now().Unix()
+	if !valid(signature(now, b), b) || valid(signature(now, b), []byte("{}")) || valid(signature(now-301, b), b) {
+		t.Fatal("signature")
+	}
+}
+func TestAPI(t *testing.T) {
+	base := os.Getenv("TEST_URL")
+	if base == "" {
+		t.Skip("set TEST_URL to run against Compose")
+	}
+	call := func(path, token, k string, body any) (int, M) {
+		method := "POST"
+		if body == nil {
+			method = "GET"
+		}
+		r, e := http.NewRequest(method, base+path, bytes.NewReader(js(body)))
+		must(e)
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Idempotency-Key", k)
+		r.Header.Set("Content-Type", "application/json")
+		res, e := (&http.Client{Timeout: 12 * time.Second}).Do(r)
+		if e != nil {
+			t.Error(e)
+			return 0, nil
+		}
+		defer res.Body.Close()
+		var m M
+		json.NewDecoder(res.Body).Decode(&m)
+		return res.StatusCode, m
+	}
+	s := uid()
+	code, m := call("/eval/setup", "", "", M{"store_id": s, "product_id": "p", "stock": 10, "users": 64})
+	if code != 200 {
+		t.Fatal(code, m)
+	}
+	users := m["users"].([]any)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	holds := map[string]string{}
+	for _, v := range users {
+		wg.Add(1)
+		go func(u string) {
+			defer wg.Done()
+			c, h := call("/cart/reserve", u, "", M{"store_id": s, "product_id": "p", "qty": 1})
+			if c == 200 {
+				mu.Lock()
+				holds[h["reservation_id"].(string)] = u
+				mu.Unlock()
+			} else if c != 409 {
+				t.Error(c, h)
+			}
+		}(v.(M)["token"].(string))
+	}
+	wg.Wait()
+	if len(holds) != 10 {
+		t.Fatal(len(holds))
+	}
+	for id, u := range holds {
+		ids := make(chan string, 8)
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				c, o := call("/checkout", u, id, M{"reservation_id": id})
+				if c != 200 {
+					t.Error(c, o)
+				}
+				ids <- fmt.Sprint(o["id"])
+			}()
+		}
+		wg.Wait()
+		close(ids)
+		oid := <-ids
+		for v := range ids {
+			if v != oid {
+				t.Fatal("duplicate order")
+			}
+		}
+		expected := os.Getenv("EXPECT")
+		if expected == "" {
+			expected = "CONFIRMED"
+		}
+		for i := 0; ; i++ {
+			_, o := call("/orders/"+oid, u, "", nil)
+			if o["status"] == expected {
+				break
+			}
+			if i >= 100 {
+				t.Fatal(o)
+			}
+			time.Sleep(150 * time.Millisecond)
+		}
+	}
+}
