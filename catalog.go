@@ -6,6 +6,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/singleflight"
 	"io"
+	"sync"
 	"time"
 )
 
@@ -62,8 +63,27 @@ func admit(w W, r *R) bool {
 
 var group singleflight.Group
 
+type entry struct {
+	body  []byte
+	until time.Time
+}
+
+var local = struct {
+	sync.RWMutex
+	entries map[string]entry
+}{entries: make(map[string]entry)}
+
 func products(w W, r *R) {
 	s := chi.URLParam(r, "storeId")
+	local.RLock()
+	item := local.entries[s]
+	local.RUnlock()
+	if time.Now().Before(item.until) {
+		counts.WithLabelValues("hit").Inc()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(item.body)
+		return
+	}
 	ver, _ := cache.Get(ctx, "v:"+s).Result()
 	k := "list:" + string(js([]string{s, ver}))
 	b, e := cache.Get(ctx, k).Bytes()
@@ -104,6 +124,14 @@ func products(w W, r *R) {
 		}
 	} else {
 		counts.WithLabelValues("hit").Inc()
+	}
+	if w.Header().Get("X-Stale") == "" && len(b) <= 65536 {
+		local.Lock()
+		if len(local.entries) >= 512 {
+			clear(local.entries)
+		}
+		local.entries[s] = entry{b, time.Now().Add(100 * time.Millisecond)}
+		local.Unlock()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(b)

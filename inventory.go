@@ -5,7 +5,7 @@ import (
 	"errors"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
-	"strings"
+
 	"time"
 )
 
@@ -75,7 +75,15 @@ func reserve(w W, r *R) {
 	id := uid()
 	k := r.Header.Get("Idempotency-Key")
 	if k == "" {
-		k = id
+		key := sku{x.S, x.P}
+		ev := event{uid(), "inventory.reserved", string(js([]ID{x.S, x.P})), 0, 1, time.Now().UTC(), trace(r), nil}
+		status := enqueue(key, &requestItem{id, user(r), x.Q, trace(r), ev, make(chan int, 1)})
+		if status != 200 {
+			fail(w, status)
+			return
+		}
+		reply(w, 200, M{"reservation_id": id})
+		return
 	}
 	tx(func(t pgx.Tx) {
 		run(t, "select pg_advisory_xact_lock(hashtextextended($1,0))", user(r)+":"+k)
@@ -109,53 +117,16 @@ func reserve(w W, r *R) {
 	}
 	reply(w, 200, M{"reservation_id": id})
 }
-func transition(t pgx.Tx, id, u, action, tr string) (int, time.Time) {
-	var s, p, g, state, owner, orig string
-	var q int64
+
+const settleSQL = "select code,expires,kind from settle_hold($1,$2,$3,$4,$5)"
+
+func settlement(row pgx.Row) (int, time.Time) {
+	var code int
 	var deadline time.Time
-	e := row(t, "select s,p,g,q,state,deadline,u,trace from holds where id=$1 for update", id).Scan(&s, &p, &g, &q, &state, &deadline, &owner, &orig)
-	if e == pgx.ErrNoRows || e == nil && u != "" && owner != u {
-		return 404, deadline
-	}
-	must(e)
-	if tr == "" {
-		tr = orig
-	}
-	if state != "HELD" {
-		if action == "confirm" && state == "CONFIRMED" || action == "release" && state != "CONFIRMED" {
-			return 200, deadline
-		}
-		return 409, deadline
-	}
-	// Checkout validation is advisory. Only a transition needs the hot stock lock.
-	var active bool
-	if action == "check" {
-		must(row(t, "select g=$3 and clock_timestamp()<$4 from stock where s=$1 and p=$2", s, p, g, deadline).Scan(&active))
-		if active {
-			return 200, deadline
-		}
-		return 409, deadline
-	}
-	var generation string
-	must(row(t, "select g from stock where s=$1 and p=$2 for update", s, p).Scan(&generation))
-	// Evaluate the deadline after the lock wait.
-	must(row(t, "select clock_timestamp()<$1", deadline).Scan(&active))
-	active = active && generation == g
-	sold := int64(0)
-	state = "RELEASED"
-	code := 200
-	if !active {
-		state = "EXPIRED"
-		if action != "release" {
-			code = 409
-		}
-	} else if action == "confirm" {
-		state = "CONFIRMED"
-		sold = q
-	}
-	run(t, "update holds set state=$2 where id=$1", id, state)
-	if run(t, "update stock set held=held-$4,available=available+$4-$5,sold=sold+$5,v=v+1 where s=$1 and p=$2 and g=$3", s, p, g, q, sold) {
-		stockEvent(t, s, p, strings.ToLower(state), tr, id)
+	var kind string
+	must(row.Scan(&code, &deadline, &kind))
+	if kind != "" {
+		counts.WithLabelValues(kind).Inc()
 	}
 	return code, deadline
 }
@@ -168,7 +139,23 @@ func hold(w W, r *R) {
 	}
 	var n int
 	var d time.Time
-	tx(func(t pgx.Tx) { n, d = transition(t, x.R, user(r), a, trace(r)) })
+	if a == "check" {
+		var valid bool
+		err := db.QueryRow(r.Context(), `select deadline, state='HELD' and deadline>clock_timestamp() and h.g=b.g
+   from holds h join stock b using(s,p) where h.id=$1 and h.u=$2`, x.R, user(r)).Scan(&d, &valid)
+		if err == pgx.ErrNoRows {
+			fail(w, 404)
+			return
+		}
+		must(err)
+		if !valid {
+			fail(w, 409)
+			return
+		}
+		reply(w, 200, M{"deadline": d})
+		return
+	}
+	n, d = settlement(db.QueryRow(ctx, settleSQL, x.R, user(r), a, trace(r), uid()))
 	reply(w, n, M{"deadline": d})
 }
 func expire() {
@@ -181,7 +168,7 @@ func expire() {
 			must(e)
 			n = len(ids)
 			for _, id := range ids {
-				transition(t, id, "", "release", "")
+				settlement(row(t, settleSQL, id, "", "release", "", uid()))
 			}
 		})
 		if n < 100 {

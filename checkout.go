@@ -26,37 +26,55 @@ func checkout(w W, r *R) {
 		return
 	}
 	var o order
-	n := 200
-	tx(func(t pgx.Tx) {
-		run(t, "select pg_advisory_xact_lock(hashtextextended($1,0))", u)
+	// Never pin a checkout connection while waiting for inventory.
+	existing := func() bool {
 		var same bool
-		e := row(t, "select id,state,r,r=$2 from orders where u=$1 and (r=$2 or k=$3) order by (k=$3) desc limit 1", u, x.R, k).Scan(&o.ID, &o.Status, &o.R, &same)
-		if e == nil {
-			if !same {
-				n = 409
-			}
-			return
+		e := db.QueryRow(r.Context(), "select id,state,r,r=$2 from orders where u=$1 and (r=$2 or k=$3) order by (k=$3) desc limit 1", u, x.R, k).Scan(&o.ID, &o.Status, &o.R, &same)
+		if e == pgx.ErrNoRows {
+			return false
 		}
-		if e != pgx.ErrNoRows {
-			must(e)
+		must(e)
+		if !same {
+			fail(w, 409)
+		} else {
+			reply(w, 200, o)
 		}
-		code, b := post("inventory", "/hold/check", trace(r), u, js(x))
-		if code != 200 {
-			n = code
-			return
-		}
-		var info struct{ Deadline time.Time }
-		must(json.Unmarshal(b, &info))
-		o = order{uid(), "PENDING_PAYMENT", x.R}
-		run(t, "insert into orders(id,u,k,r,state,deadline,trace) values($1,$2,$3,$4,$5,$6,$7)", o.ID, u, k, x.R, o.Status, info.Deadline, trace(r))
-		emit(t, "order.created", o.ID, 1, trace(r), o)
-		emit(t, "payment.requested", o.ID, 2, trace(r), o)
-		run(t, "update orders set v=2 where id=$1", o.ID)
-	})
-	if n != 200 {
-		fail(w, n)
+		return true
+	}
+	if existing() {
 		return
 	}
+	code, b := post("inventory", "/hold/check", trace(r), u, js(x))
+	if code != 200 {
+		if !existing() {
+			fail(w, code)
+		}
+		return
+	}
+	var info struct{ Deadline time.Time }
+	must(json.Unmarshal(b, &info))
+	o = order{uid(), "PENDING_PAYMENT", x.R}
+	data := js(o)
+	created := event{uid(), "order.created", o.ID, 1, 1, time.Now().UTC(), trace(r), data}
+	requested := event{uid(), "payment.requested", o.ID, 2, 1, time.Now().UTC(), trace(r), data}
+	// The uniqueness constraints elect the winner. Only its INSERT returns
+	// a row, so concurrent retries cannot publish duplicate payment requests.
+	result, err := db.Exec(r.Context(), `with winner as (
+   insert into orders(id,u,k,r,state,deadline,trace,v) values($1,$2,$3,$4,$5,$6,$7,2)
+   on conflict do nothing returning id
+ ) insert into outbox(event)
+ select e.body from winner cross join (values (1,$8::jsonb),(2,$9::jsonb)) e(pos,body) order by e.pos`,
+		o.ID, u, k, x.R, o.Status, info.Deadline, trace(r), js(created), js(requested))
+	must(err)
+	if result.RowsAffected() == 0 {
+		if !existing() {
+			fail(w, 409)
+		}
+		return
+	}
+	counts.WithLabelValues(created.Kind).Inc()
+	counts.WithLabelValues(requested.Kind).Inc()
+	slog.Info("checkout created", "order", o.ID, "trace", trace(r))
 	reply(w, 200, o)
 }
 func getOrder(w W, r *R) {
@@ -129,7 +147,7 @@ func change(t pgx.Tx, id, state, kind, tr string) {
 	must(row(t, "update orders set state=$2,v=v+1 where id=$1 returning v,r", id, state).Scan(&v, &r))
 	emit(t, kind, id, v, tr, order{id, state, r})
 }
-func reconcile() {
+func reconcile() bool {
 	for i := 0; i < 100; i++ {
 		found := false
 		tx(func(t pgx.Tx) {
@@ -157,16 +175,17 @@ func reconcile() {
 			change(t, id, next, kind, tr)
 		})
 		if !found {
-			return
+			return i > 0
 		}
 	}
+	return true
 }
 func orderMetrics() {
 	var n int
 	must(db.QueryRow(ctx, "select count(*) from orders where state not in ('CONFIRMED','FAILED','EXPIRED','REFUNDED')").Scan(&n))
 	gauges.WithLabelValues("open_orders").Set(float64(n))
 }
-func deliver() {
+func deliver() bool {
 	for i := 0; i < 100; i++ {
 		found := false
 		tx(func(t pgx.Tx) {
@@ -181,7 +200,8 @@ func deliver() {
 			run(t, "update charges set delivered=$2,attempt=attempt+1,due=now()+make_interval(secs=>least(30,power(2,attempt))) where id=$1", id, code == 200)
 		})
 		if !found {
-			return
+			return i > 0
 		}
 	}
+	return true
 }

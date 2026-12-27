@@ -1,0 +1,20 @@
+{
+  "stock": 100,
+  "requests": 947,
+  "rps": 197.48154088946518,
+  "latency_ms": {
+    "max": 497.151792,
+    "avg": 63.65654214572337,
+    "p(50)": 34.691033,
+    "p(95)": 239.1145039,
+    "p(99)": 354.09414249999986
+  },
+  "error_rate": 0,
+  "unexpected": 0,
+  "accepted": 100,
+  "confirmed": 100,
+  "sold_out": 400,
+  "shed": 0,
+  "oversell": 0,
+  "dropped": 0
+}

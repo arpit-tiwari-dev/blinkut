@@ -24,6 +24,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -181,7 +182,9 @@ func serve(h *chi.Mux) http.HandlerFunc {
 			}
 			d := time.Since(start)
 			red.WithLabelValues(path, strconv.Itoa(w.code)).Observe(d.Seconds())
-			slog.Info("request", "trace", trace(r), "route", path, "code", w.code, "ms", d.Milliseconds())
+			if w.code >= 400 && w.code != 409 || d >= 250*time.Millisecond || sampled(trace(r)) {
+				slog.Info("request", "trace", trace(r), "route", path, "code", w.code, "ms", d.Milliseconds())
+			}
 		}()
 		select {
 		case slots <- struct{}{}:
@@ -198,9 +201,24 @@ func serve(h *chi.Mux) http.HandlerFunc {
 		h.ServeHTTP(w, r)
 	}
 }
+
+// ReverseProxy otherwise allocates a fresh 32 KiB buffer per response.
+type buffers struct{ pool sync.Pool }
+
+func (b *buffers) Get() []byte {
+	if v := b.pool.Get(); v != nil {
+		return v.([]byte)
+	}
+	return make([]byte, 32768)
+}
+func (b *buffers) Put(p []byte) { b.pool.Put(p) }
+
+var proxyBuffers buffers
+
 func proxy(host string, public bool) http.HandlerFunc {
 	target, _ := url.Parse("http://" + host + ":8080")
 	p := httputil.NewSingleHostReverseProxy(target)
+	p.BufferPool = &proxyBuffers
 	p.Transport = &http.Transport{MaxIdleConnsPerHost: 128, ResponseHeaderTimeout: 5 * time.Second}
 	return func(w W, r *R) {
 		u := auth(r.Header.Get("Authorization"))
@@ -231,7 +249,16 @@ func main() {
 			name = "catalog"
 		}
 		var e error
-		db, e = pgxpool.New(ctx, "postgres://"+name+":local-"+name+"@db/"+name+"?sslmode=disable&pool_max_conns=20&connect_timeout=3")
+		minConns := 1
+		size := 4
+		if role == "inventory" || role == "checkout" {
+			size = 12
+			minConns = 4
+		} else if role == "payment" {
+			size = 8
+			minConns = 4
+		}
+		db, e = pgxpool.New(ctx, "postgres://"+name+":local-"+name+"@db/"+name+"?sslmode=disable&pool_max_conns="+strconv.Itoa(size)+"&pool_min_conns="+strconv.Itoa(minConns)+"&connect_timeout=3")
 		must(e)
 		tx(func(t pgx.Tx) { run(t, "select pg_advisory_xact_lock(987)"); run(t, schema) })
 	}
@@ -257,11 +284,11 @@ func main() {
 		h.Post("/api/checkout", checkout)
 		h.Get("/api/orders/{id}", getOrder)
 		h.Post("/api/payments/webhook", webhook)
-		loop(40*time.Millisecond, reconcile)
+		workers(reconcile)
 		loop(time.Second, orderMetrics)
 		loop(0, consume)
 	case "payment":
-		loop(50*time.Millisecond, deliver)
+		workers(deliver)
 		loop(0, consume)
 	case "notification", "projector":
 		loop(0, consume)
@@ -269,7 +296,7 @@ func main() {
 		replay()
 		return
 	default:
-		loop(30*time.Millisecond, relay)
+		adaptive(relay, 120*time.Millisecond)
 	}
 	must((&http.Server{Addr: ":8080", Handler: serve(h), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second}).ListenAndServe())
 }
@@ -289,4 +316,24 @@ func loop(d time.Duration, f func()) {
 			time.Sleep(d)
 		}
 	}()
+}
+func sampled(trace string) bool { return len(trace) > 0 && trace[0] == 'A' }
+
+// Bound the number of connections used by long-running jobs. Idle
+// workers progressively back off rather than polling all tables in sync.
+func workers(job func() bool) {
+	for i := 0; i < 4; i++ {
+		adaptive(job, time.Duration(100+i*37)*time.Millisecond)
+	}
+}
+func adaptive(job func() bool, ceiling time.Duration) {
+	delay := 10 * time.Millisecond
+	loop(0, func() {
+		if job() {
+			delay = 10 * time.Millisecond
+		} else {
+			delay = min(ceiling, delay*2)
+		}
+		time.Sleep(delay)
+	})
 }

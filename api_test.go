@@ -51,6 +51,66 @@ func TestAPI(t *testing.T) {
 		json.NewDecoder(res.Body).Decode(&m)
 		return res.StatusCode, m
 	}
+	t.Run("batch quantities and keyed retries", func(t *testing.T) {
+		store := uid()
+		code, seed := call("/eval/setup", "", "", M{"store_id": store, "product_id": "mixed", "stock": 31, "users": 1})
+		if code != 200 {
+			t.Fatal(code)
+		}
+		token := seed["users"].([]any)[0].(M)["token"].(string)
+		buy := func(k string, n int) (int, M) {
+			return call("/cart/reserve", token, k, M{"store_id": store, "product_id": "mixed", "qty": n})
+		}
+		code, h := buy("retry", 4)
+		if code != 200 {
+			t.Fatal(code)
+		}
+		var wg sync.WaitGroup
+		totals := make(chan int, 48)
+		for i := range 48 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				n := 1 + i%4
+				c, _ := buy("", n)
+				if c == 200 {
+					totals <- n
+				} else if c != 409 {
+					t.Error(c)
+				}
+			}()
+		}
+		wg.Wait()
+		close(totals)
+		total := 4
+		for n := range totals {
+			total += n
+		}
+		// Larger requests may have arrived after the final one-unit buyer.
+		for total < 31 {
+			if c, _ := buy("", 1); c != 200 {
+				t.Fatalf("missing stock at %d: %d", total, c)
+			}
+			total++
+		}
+		if total != 31 {
+			t.Fatalf("accepted %d of 31", total)
+		}
+		if c, retry := buy("retry", 4); c != 200 || retry["reservation_id"] != h["reservation_id"] {
+			t.Fatal(c, retry)
+		}
+		if c, _ := buy("retry", 5); c != 409 {
+			t.Fatal(c)
+		}
+		for i := 0; i < 40; i++ {
+			_, m := call("/stores/"+store+"/products", token, "", nil)
+			if products, ok := m["products"].([]any); ok && len(products) == 1 && products[0].(M)["available"] == float64(0) {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatal("catalog did not converge")
+	})
 	s := uid()
 	code, m := call("/eval/setup", "", "", M{"store_id": s, "product_id": "p", "stock": 10, "users": 64})
 	if code != 200 {

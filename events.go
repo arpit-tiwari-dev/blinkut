@@ -24,12 +24,15 @@ type event struct {
 func emit(t pgx.Tx, kind, key string, v int64, tr string, data any) {
 	run(t, "insert into outbox(event) values($1)", js(event{uid(), kind, key, v, 1, time.Now().UTC(), tr, js(data)}))
 	counts.WithLabelValues(kind).Inc()
-	slog.Info("event", "type", kind, "trace", tr, "aggregate", key)
+	if sampled(tr) || kind == "order.failed" || kind == "order.refunded" {
+		slog.Info("event", "type", kind, "trace", tr, "aggregate", key)
+	}
 }
 
 const stream = "events"
 
-func relay() {
+func relay() bool {
+	busy := false
 	tx(func(t pgx.Tx) {
 		var acquired bool
 		must(row(t, "select pg_try_advisory_xact_lock(456)").Scan(&acquired))
@@ -50,11 +53,13 @@ func relay() {
 		must(rows.Err())
 		gauges.WithLabelValues("outbox_batch").Set(float64(len(ids)))
 		if len(ids) > 0 {
+			busy = true
 			_, e = pipe.Exec(ctx)
 			must(e)
 			run(t, "update outbox set sent=true where seq=any($1)", ids)
 		}
 	})
+	return busy
 }
 
 var consumer = uid()
@@ -81,44 +86,63 @@ func consume() {
 	}
 	ids := []string{}
 	stores := map[string]bool{}
-	tx(func(t pgx.Tx) {
-		for _, m := range batch {
-			var ev event
-			must(json.Unmarshal([]byte(m.Values["body"].(string)), &ev))
-			ids = append(ids, m.ID)
-			switch role {
-			case "projector":
-				if strings.HasPrefix(ev.Kind, "inventory.") {
-					stores[project(t, ev)] = true
-					gauges.WithLabelValues("lag_seconds").Set(time.Since(ev.At).Seconds())
-				}
-			case "checkout":
-				if ev.Kind == "payment.refunded" && run(t, "insert into inbox values($1) on conflict do nothing", ev.ID) {
-					change(t, ev.Key, "REFUNDED", "order.refunded", ev.Trace)
-				}
-			case "payment":
-				if ev.Kind == "payment.requested" || ev.Kind == "payment.refund_requested" {
-					charge(t, ev)
-				}
-			case "notification":
-				if ev.Kind == "order.confirmed" || ev.Kind == "order.failed" || ev.Kind == "order.refunded" || ev.Kind == "order.expired" {
-					if run(t, "insert into deliveries values($1,$2) on conflict do nothing", ev.ID, js(ev)) {
-						emit(t, "notification.sent", ev.ID, 1, ev.Trace, M{"order_id": ev.Key, "source": ev.Kind})
+	// Ignore unrelated events before acquiring a database connection.
+	relevant := make([]event, 0, len(batch))
+	latest := map[string]event{}
+	for _, m := range batch {
+		var ev event
+		must(json.Unmarshal([]byte(m.Values["body"].(string)), &ev))
+		ids = append(ids, m.ID)
+		if role == "projector" && strings.HasPrefix(ev.Kind, "inventory.") {
+			if latest[ev.Key].V < ev.V {
+				latest[ev.Key] = ev
+			}
+		} else if role == "checkout" && ev.Kind == "payment.refunded" ||
+			role == "payment" && (ev.Kind == "payment.requested" || ev.Kind == "payment.refund_requested") ||
+			role == "notification" && strings.HasPrefix(ev.Kind, "order.") && ev.Kind != "order.created" {
+			relevant = append(relevant, ev)
+		}
+	}
+	for _, ev := range latest {
+		relevant = append(relevant, ev)
+	}
+	if len(relevant) > 0 {
+		tx(func(t pgx.Tx) {
+			for _, ev := range relevant {
+				switch role {
+				case "projector":
+					if strings.HasPrefix(ev.Kind, "inventory.") {
+						stores[project(t, ev)] = true
+						gauges.WithLabelValues("lag_seconds").Set(time.Since(ev.At).Seconds())
+					}
+				case "checkout":
+					if ev.Kind == "payment.refunded" && run(t, "insert into inbox values($1) on conflict do nothing", ev.ID) {
+						change(t, ev.Key, "REFUNDED", "order.refunded", ev.Trace)
+					}
+				case "payment":
+					if ev.Kind == "payment.requested" || ev.Kind == "payment.refund_requested" {
+						charge(t, ev)
+					}
+				case "notification":
+					if ev.Kind == "order.confirmed" || ev.Kind == "order.failed" || ev.Kind == "order.refunded" || ev.Kind == "order.expired" {
+						if run(t, "insert into deliveries values($1,$2) on conflict do nothing", ev.ID, js(ev)) {
+							emit(t, "notification.sent", ev.ID, 1, ev.Trace, M{"order_id": ev.Key, "source": ev.Kind})
+						}
 					}
 				}
 			}
-		}
-	})
+		})
+	}
 	for s := range stores {
 		must(cache.Incr(ctx, "v:"+s).Err())
 	}
 	must(broker.XAck(ctx, stream, role, ids...).Err())
 }
 func charge(t pgx.Tx, ev event) {
-	if !run(t, "insert into inbox values($1) on conflict do nothing", ev.ID) {
-		return
-	}
 	if ev.Kind == "payment.refund_requested" {
+		if !run(t, "insert into inbox values($1) on conflict do nothing", ev.ID) {
+			return
+		}
 		if run(t, "update charges set result='REFUNDED',delivered=true where id=$1 and result='SUCCEEDED'", ev.Key) {
 			emit(t, "payment.refunded", ev.Key, 2, ev.Trace, M{"order_id": ev.Key})
 		}
@@ -128,8 +152,13 @@ func charge(t pgx.Tx, ev event) {
 	if rand.IntN(100) < num("FAIL_PERCENT") {
 		result, kind = "FAILED", "payment.failed"
 	}
-	if run(t, "insert into charges(id,result,trace,due) values($1,$2,$3,now()+make_interval(secs=>$4)) on conflict do nothing", ev.Key, result, ev.Trace, float64(num("PAYMENT_DELAY_MS")+rand.IntN(200))/1000) {
-		emit(t, kind, ev.Key, 1, ev.Trace, payment{"pay-" + ev.Key, ev.Key, result})
+	// A charge's primary key is its durable deduplication record.
+	outcome := event{uid(), kind, ev.Key, 1, 1, time.Now().UTC(), ev.Trace, js(payment{"pay-" + ev.Key, ev.Key, result})}
+	if run(t, `with created as (
+ insert into charges(id,result,trace,due) values($1,$2,$3,now()+make_interval(secs=>$4))
+ on conflict do nothing returning id)
+ insert into outbox(event) select $5::jsonb from created`, ev.Key, result, ev.Trace, float64(num("PAYMENT_DELAY_MS")+rand.IntN(200))/1000, js(outcome)) {
+		counts.WithLabelValues(kind).Inc()
 	}
 }
 func project(t pgx.Tx, ev event) string {
